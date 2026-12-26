@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 /**
  * The vault asks for something this version of the app cannot do, such as a newer format.

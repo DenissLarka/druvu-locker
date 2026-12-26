@@ -3,13 +3,15 @@ package com.druvu.locker.vault;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.druvu.locker.TestFolder;
+import com.druvu.locker.sealedfile.WrongPasswordException;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.UUID;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -37,48 +39,68 @@ public class VaultTest {
     }
 
     @Test
+    public void aNewVaultIsOneFileAndEmpty() throws IOException {
+        assertThat(TestFolder.tree(disk.path())).containsExactly("vault.locker");
+        assertThat(vault.inside(vault.root())).isEmpty();
+        assertThat(vault.isOlderSave()).isFalse();
+    }
+
+    @Test
     public void foldersAreThereAfterAReopen() throws IOException {
-        final VaultFolder papers = vault.addFolder(Vault.ROOT, "papers");
-        vault.addFolder(papers.id(), "taxes");
+        final VaultFolder papers = vault.addFolder(vault.root(), "papers");
+        final VaultFolder taxes = vault.addFolder(papers, "taxes");
 
         reopen();
 
-        assertThat(names(Vault.ROOT)).containsExactly("papers");
-        assertThat(names(papers.id())).containsExactly("taxes");
+        assertThat(vault.inside(vault.root())).containsExactly(papers);
+        assertThat(vault.inside(papers)).containsExactly(taxes);
     }
 
     @Test
     public void aFolderIsRenamedMovedAndDeletedWithWhatIsInIt() throws IOException {
-        final VaultFolder papers = vault.addFolder(Vault.ROOT, "papers");
-        final VaultFolder taxes = vault.addFolder(papers.id(), "taxes");
-        vault.addFolder(taxes.id(), "2026");
+        final VaultFolder papers = vault.addFolder(vault.root(), "papers");
+        final VaultFolder taxes = vault.addFolder(papers, "taxes");
+        final VaultFolder year = vault.addFolder(taxes, "2026");
 
-        vault.rename(taxes.id(), "tax returns");
-        vault.move(taxes.id(), Vault.ROOT);
+        vault.rename(taxes, "tax returns");
+        vault.move(taxes, vault.root());
         reopen();
 
-        assertThat(names(Vault.ROOT)).containsExactly("papers", "tax returns");
-        assertThat(names(papers.id())).isEmpty();
-        assertThat(names(taxes.id())).containsExactly("2026");
+        assertThat(names(vault.root())).containsExactly("papers", "tax returns");
+        assertThat(vault.inside(papers)).isEmpty();
+        assertThat(vault.inside(taxes)).containsExactly(year);
 
-        vault.delete(taxes.id());
+        vault.delete(taxes);
         reopen();
 
-        assertThat(names(Vault.ROOT)).containsExactly("papers");
+        assertThat(vault.inside(vault.root())).containsExactly(papers);
+    }
+
+    @Test
+    public void anEntryFromBeforeAChangeStillWorks() throws IOException {
+        final VaultFolder asItWas = vault.addFolder(vault.root(), "papers");
+        vault.rename(asItWas, "letters");
+
+        final VaultFolder archive = vault.addFolder(vault.root(), "archive");
+        vault.move(asItWas, archive);
+
+        assertThat(vault.inside(vault.root())).containsExactly(archive);
+        assertThat(names(archive)).containsExactly("letters");
     }
 
     @Test
     public void aRefusedChangeLeavesNoTrace() throws IOException {
-        final VaultFolder papers = vault.addFolder(Vault.ROOT, "papers");
-        final VaultFolder photos = vault.addFolder(Vault.ROOT, "photos");
+        final VaultFolder papers = vault.addFolder(vault.root(), "papers");
+        final VaultFolder photos = vault.addFolder(vault.root(), "photos");
         final long size = Files.size(location);
 
-        assertThatThrownBy(() -> vault.rename(photos.id(), "Papers")).isInstanceOf(FileAlreadyExistsException.class);
-        assertThatThrownBy(() -> vault.rename(photos.id(), "../out")).isInstanceOf(InvalidPathException.class);
-        assertThatThrownBy(() -> vault.move(papers.id(), papers.id())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> vault.delete(UUID.randomUUID())).hasMessageContaining("not in the vault");
+        assertThatThrownBy(() -> vault.rename(photos, "Papers")).isInstanceOf(FileAlreadyExistsException.class);
+        assertThatThrownBy(() -> vault.rename(photos, "../out")).isInstanceOf(InvalidPathException.class);
+        assertThatThrownBy(() -> vault.move(papers, papers)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> vault.delete(VaultFolder.named("never added")))
+                .isInstanceOf(NoSuchFileException.class);
 
-        assertThat(names(Vault.ROOT)).containsExactly("papers", "photos");
+        assertThat(vault.inside(vault.root())).containsExactly(papers, photos);
         assertThat(Files.size(location)).isEqualTo(size);
     }
 
@@ -90,10 +112,11 @@ public class VaultTest {
                 .isInstanceOf(FileAlreadyExistsException.class);
 
         assertThat(letter).hasContent("dear all");
+        assertThat(TestFolder.tree(disk.path())).containsExactly("letter.txt", "vault.locker");
     }
 
     @Test
-    public void anOpenVaultCannotBeOpenedAgain() throws IOException {
+    public void anOpenVaultCannotBeOpenedAgain() {
         assertThatThrownBy(() -> Vault.open(location, PASSWORD.toCharArray()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("already open");
@@ -107,7 +130,7 @@ public class VaultTest {
                 .isInstanceOf(WrongPasswordException.class);
 
         reopen();
-        assertThat(names(Vault.ROOT)).isEmpty();
+        assertThat(vault.inside(vault.root())).isEmpty();
     }
 
     private void reopen() throws IOException {
@@ -115,7 +138,7 @@ public class VaultTest {
         vault = Vault.open(location, PASSWORD.toCharArray());
     }
 
-    private List<String> names(UUID folder) throws IOException {
+    private List<String> names(VaultFolder folder) throws IOException {
         return vault.inside(folder).stream().map(Entry::name).toList();
     }
 }

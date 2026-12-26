@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

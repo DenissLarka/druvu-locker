@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -30,10 +30,12 @@ final class Header {
 
     private final PasswordLock passwordLock;
     private final long saveNumber;
-    private final byte[] beforePlace;
+    /** Everything before the sealed place, which is its context. */
+    private final Context beforePlace;
+
     private final byte[] sealedPlace;
 
-    private Header(PasswordLock passwordLock, long saveNumber, byte[] beforePlace, byte[] sealedPlace) {
+    private Header(PasswordLock passwordLock, long saveNumber, Context beforePlace, byte[] sealedPlace) {
         this.passwordLock = passwordLock;
         this.saveNumber = saveNumber;
         this.beforePlace = beforePlace;
@@ -52,7 +54,7 @@ final class Header {
                 .putLong(place.position())
                 .putLong(place.size())
                 .array();
-        header.put(vaultKey.seal(plainPlace, beforePlace));
+        header.put(vaultKey.seal(plainPlace, Context.headerBytes(beforePlace)));
 
         return header.putInt(CHECKSUM_POSITION, checksum(header.array())).array();
     }
@@ -80,7 +82,8 @@ final class Header {
         final long saveNumber = header.getLong();
         final byte[] sealedPlace = new byte[PLACE_SIZE + SealingKey.OVERHEAD];
         header.get(sealedPlace);
-        return new Header(passwordLock, saveNumber, Arrays.copyOf(bytes, PLACE_POSITION), sealedPlace);
+        final Context beforePlace = Context.headerBytes(Arrays.copyOf(bytes, PLACE_POSITION));
+        return new Header(passwordLock, saveNumber, beforePlace, sealedPlace);
     }
 
     PasswordLock passwordLock() {

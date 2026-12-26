@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,7 +12,7 @@ import org.testng.annotations.Test;
 public class SealingKeyTest {
 
     private static final byte[] PIECE = bytes("the quick brown fox");
-    private static final byte[] CONTEXT = bytes("chunk 1");
+    private static final Context CONTEXT = Context.index(1);
 
     private final SealingKey key = SealingKey.random();
 
@@ -45,7 +45,7 @@ public class SealingKeyTest {
     public void aPieceTakenForAnotherOneDoesNotOpen() {
         final byte[] sealed = key.seal(PIECE, CONTEXT);
 
-        assertRefused(key, sealed, bytes("chunk 2"));
+        assertRefused(key, sealed, Context.index(2));
     }
 
     @Test
@@ -86,7 +86,7 @@ public class SealingKeyTest {
         assertThat(keyBytes).containsOnly(0);
     }
 
-    private static void assertRefused(SealingKey key, byte[] sealed, byte[] context) {
+    private static void assertRefused(SealingKey key, byte[] sealed, Context context) {
         assertThatThrownBy(() -> key.open(sealed, context)).isInstanceOf(AEADBadTagException.class);
     }
 

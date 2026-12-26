@@ -1,9 +1,10 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import java.io.EOFException;
+import java.io.IOException;
 import java.util.Arrays;
 
-/** A vault file in memory, for tests that look at its bytes or damage them. */
+/** A file in memory, for tests that damage its bytes or stop the writing. */
 class MemoryStorage implements Storage {
 
     private byte[] bytes = new byte[0];
@@ -22,7 +23,27 @@ class MemoryStorage implements Storage {
     }
 
     @Override
-    public void write(long position, byte[] written) {
+    public final long append(byte[] added) throws IOException {
+        final long end = size();
+        write(end, added);
+        return end;
+    }
+
+    @Override
+    public final void overwrite(long position, byte[] written) throws IOException {
+        if (position + written.length > size()) {
+            throw new IllegalArgumentException("Nothing is there yet to write over");
+        }
+        write(position, written);
+    }
+
+    /** Both ways of writing end up here. */
+    void write(long position, byte[] written) throws IOException {
+        put(position, written);
+    }
+
+    /** Puts the bytes where a disk would; a gap before them is zeros. */
+    final void put(long position, byte[] written) {
         if (position + written.length > bytes.length) {
             bytes = Arrays.copyOf(bytes, (int) position + written.length);
         }
@@ -30,13 +51,13 @@ class MemoryStorage implements Storage {
     }
 
     @Override
-    public void flush() {
+    public void flush() throws IOException {
         // memory has nothing to wait for
     }
 
     @Override
     public void close() {
-        // the bytes stay, so that a test can open the vault again
+        // the bytes stay, so that a test can open them again
     }
 
     void flipABit(long position) {

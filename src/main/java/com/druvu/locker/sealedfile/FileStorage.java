@@ -1,11 +1,10 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.OverlappingFileLockException;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
@@ -26,17 +25,8 @@ final class FileStorage implements Storage {
         this.channel = channel;
     }
 
-    /** @throws java.nio.file.FileAlreadyExistsException when there is a file already */
-    static FileStorage create(Path file) throws IOException {
-        return hold(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.READ, StandardOpenOption.WRITE);
-    }
-
     static FileStorage open(Path file) throws IOException {
-        return hold(file, StandardOpenOption.READ, StandardOpenOption.WRITE);
-    }
-
-    private static FileStorage hold(Path file, OpenOption... options) throws IOException {
-        final FileChannel channel = FileChannel.open(file, options);
+        final FileChannel channel = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE);
         if (!isLocked(channel)) {
             channel.close();
             throw new IOException("The vault is already open in another window: " + file);
@@ -69,7 +59,14 @@ final class FileStorage implements Storage {
     }
 
     @Override
-    public void write(long position, byte[] bytes) throws IOException {
+    public long append(byte[] bytes) throws IOException {
+        final long end = channel.size();
+        overwrite(end, bytes);
+        return end;
+    }
+
+    @Override
+    public void overwrite(long position, byte[] bytes) throws IOException {
         final ByteBuffer rest = ByteBuffer.wrap(bytes);
         while (rest.hasRemaining()) {
             channel.write(rest, position + rest.position());

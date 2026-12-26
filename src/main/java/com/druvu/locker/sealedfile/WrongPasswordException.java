@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 /**
  * The password does not open the vault.

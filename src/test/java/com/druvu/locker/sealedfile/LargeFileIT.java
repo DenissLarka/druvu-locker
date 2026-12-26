@@ -1,7 +1,8 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.druvu.locker.TestFolder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -24,13 +25,13 @@ public class LargeFileIT {
         try (TestFolder disk = TestFolder.create()) {
             final Path location = disk.path().resolve("vault.locker");
             final Content content;
-            try (SealedFile file = SealedFile.create(FileStorage.create(location), PASSWORD)) {
+            try (SealedFile file = SealedFile.create(location, PASSWORD, new byte[0])) {
                 content = file.store(new Numbers());
-                file.save(new Index());
+                file.save(new byte[] {1});
             }
 
             final Check check = new Check();
-            try (SealedFile file = SealedFile.open(FileStorage.open(location), PASSWORD)) {
+            try (SealedFile file = SealedFile.open(location, PASSWORD)) {
                 file.load(content, check);
             }
 

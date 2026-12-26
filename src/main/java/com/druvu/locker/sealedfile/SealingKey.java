@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -14,8 +14,7 @@ import javax.crypto.spec.SecretKeySpec;
  * data, the password key seals only the vault key.
  *
  * <p>A sealed piece is a random nonce, the encrypted bytes and a check value. Opening fails when any of it was changed,
- * when the key is another one, or when the piece is not what the caller takes it for. The last is the job of the
- * <em>context</em>: bytes that say what the piece is. They are not stored with it, and opening needs the same ones.
+ * when the key is another one, or when the piece is not what the caller takes it for (its {@link Context}).
  *
  * @author Deniss Larka <br>
  *     on 26 Dec 2026
@@ -58,7 +57,7 @@ final class SealingKey {
         return bytes;
     }
 
-    byte[] seal(byte[] piece, byte[] context) {
+    byte[] seal(byte[] piece, Context context) {
         // Never the same nonce twice under one key: that would break AES-GCM. 96 random bits are safe for 2^32 pieces.
         final byte[] nonce = randomBytes(NONCE_SIZE);
         final byte[] sealed = Arrays.copyOf(nonce, piece.length + OVERHEAD);
@@ -72,7 +71,7 @@ final class SealingKey {
     }
 
     /** @throws AEADBadTagException when the piece was changed, or the key or the context is another one */
-    byte[] open(byte[] sealed, byte[] context) throws AEADBadTagException {
+    byte[] open(byte[] sealed, Context context) throws AEADBadTagException {
         if (sealed.length < OVERHEAD) {
             throw new AEADBadTagException("Too short for a sealed piece: " + sealed.length + " bytes");
         }
@@ -87,7 +86,7 @@ final class SealingKey {
     }
 
     /** Seals another key with this one. */
-    byte[] sealKey(SealingKey other, byte[] context) {
+    byte[] sealKey(SealingKey other, Context context) {
         final byte[] keyBytes = other.key.getEncoded();
         try {
             return seal(keyBytes, context);
@@ -97,14 +96,14 @@ final class SealingKey {
     }
 
     /** Opens a key sealed by {@link #sealKey}. */
-    SealingKey openKey(byte[] sealedKey, byte[] context) throws AEADBadTagException {
+    SealingKey openKey(byte[] sealedKey, Context context) throws AEADBadTagException {
         return of(open(sealedKey, context));
     }
 
-    private Cipher cipher(int mode, byte[] nonce, byte[] context) throws GeneralSecurityException {
+    private Cipher cipher(int mode, byte[] nonce, Context context) throws GeneralSecurityException {
         final Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(mode, key, new GCMParameterSpec(CHECK_SIZE * Byte.SIZE, nonce));
-        cipher.updateAAD(context);
+        context.addTo(cipher);
         return cipher;
     }
 }

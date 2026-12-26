@@ -8,9 +8,18 @@ import java.util.UUID;
  * @author Deniss Larka <br>
  *     on 26 Dec 2026
  */
-public record VaultFolder(UUID id, UUID folder, String name) implements Entry {
+public record VaultFolder(UUID id, String name) implements Entry {
 
     public VaultFolder {
         name = Names.checked(name);
+    }
+
+    static VaultFolder named(String name) {
+        return new VaultFolder(UUID.randomUUID(), name);
+    }
+
+    @Override
+    public VaultFolder renamed(String newName) {
+        return new VaultFolder(id, newName);
     }
 }

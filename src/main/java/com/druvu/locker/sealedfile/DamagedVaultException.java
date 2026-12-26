@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 /**
  * The file is not a vault, or not as this app wrote it.

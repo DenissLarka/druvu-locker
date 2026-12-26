@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -46,14 +46,16 @@ final class PasswordLock {
     /** Locks the vault key with a password, under a new salt. */
     static PasswordLock create(char[] password, SealingKey vaultKey) {
         final byte[] salt = SealingKey.randomBytes(SALT_SIZE);
-        final byte[] sealedVaultKey = passwordKey(password, ROUNDS, salt).sealKey(vaultKey, settings(ROUNDS, salt));
+        final byte[] sealedVaultKey =
+                passwordKey(password, ROUNDS, salt).sealKey(vaultKey, Context.headerBytes(settings(ROUNDS, salt)));
         return new PasswordLock(ROUNDS, salt, sealedVaultKey);
     }
 
     /** Gives back the vault key. Slow on purpose, so never on the FX thread. */
     SealingKey unlock(char[] password) throws WrongPasswordException {
         try {
-            return passwordKey(password, rounds, salt).openKey(sealedVaultKey, settings(rounds, salt));
+            return passwordKey(password, rounds, salt)
+                    .openKey(sealedVaultKey, Context.headerBytes(settings(rounds, salt)));
         } catch (AEADBadTagException refused) {
             throw new WrongPasswordException(refused);
         }
@@ -83,7 +85,9 @@ final class PasswordLock {
         return new PasswordLock(rounds, salt, sealedVaultKey);
     }
 
-    /** The settings as the header holds them, and the context of the sealed vault key: a changed one opens nothing. */
+    /**
+     * The settings as the header holds them. They are the context of the sealed vault key: a changed one opens nothing.
+     */
     private static byte[] settings(int rounds, byte[] salt) {
         final byte noKeyFile = 0;
         return ByteBuffer.allocate(SETTINGS_SIZE)

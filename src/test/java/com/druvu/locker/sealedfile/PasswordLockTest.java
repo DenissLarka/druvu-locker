@@ -1,4 +1,4 @@
-package com.druvu.locker.vault;
+package com.druvu.locker.sealedfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -115,7 +115,8 @@ public class PasswordLockTest {
     private void assertIsVaultKey(SealingKey key) {
         final byte[] piece = "a piece".getBytes(StandardCharsets.UTF_8);
         try {
-            assertThat(key.open(vaultKey.seal(piece, piece), piece)).isEqualTo(piece);
+            assertThat(key.open(vaultKey.seal(piece, Context.index(1)), Context.index(1)))
+                    .isEqualTo(piece);
         } catch (AEADBadTagException another) {
             throw new AssertionError("This is not the vault key", another);
         }
