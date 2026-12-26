@@ -37,6 +37,14 @@ class MemoryStorage implements Storage {
         write(position, written);
     }
 
+    @Override
+    public <T> T rewrite(Filling<T> filling) throws IOException {
+        final MemoryStorage fresh = new MemoryStorage();
+        final T filled = filling.fill(fresh);
+        bytes = fresh.bytes;
+        return filled;
+    }
+
     /** Both ways of writing end up here. */
     void write(long position, byte[] written) throws IOException {
         put(position, written);

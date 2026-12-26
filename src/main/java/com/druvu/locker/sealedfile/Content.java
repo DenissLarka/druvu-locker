@@ -39,6 +39,11 @@ public final class Content {
         return size;
     }
 
+    /** The same bytes at another place. */
+    Content movedTo(long newPosition) {
+        return new Content(id, newPosition, size);
+    }
+
     public void saveTo(DataOutput index) throws IOException {
         index.writeLong(id.getMostSignificantBits());
         index.writeLong(id.getLeastSignificantBits());

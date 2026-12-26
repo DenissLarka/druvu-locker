@@ -6,12 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.druvu.locker.TestFolder;
 import com.druvu.locker.sealedfile.WrongPasswordException;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Set;
+import org.testng.SkipException;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -131,6 +136,75 @@ public class VaultTest {
 
         reopen();
         assertThat(vault.inside(vault.root())).isEmpty();
+    }
+
+    @Test
+    public void theChangedPasswordOpensTheVault() throws IOException {
+        final VaultFolder papers = vault.addFolder(vault.root(), "papers");
+
+        vault.changePassword(PASSWORD.toCharArray(), "another password".toCharArray());
+        vault.close();
+
+        assertThatThrownBy(this::reopen).isInstanceOf(WrongPasswordException.class);
+        vault = Vault.open(location, "another password".toCharArray());
+        assertThat(vault.inside(vault.root())).containsExactly(papers);
+    }
+
+    @Test
+    public void aCleanUpFreesWhatWasDeletedAndKeepsTheRest() throws IOException {
+        final VaultFolder papers = vault.addFolder(vault.root(), "papers");
+        vault.importInto(papers, List.of(disk.file("keep.txt", "to keep")), TakenName.KEEP_BOTH);
+        vault.importInto(papers, List.of(disk.file("drop.txt", "x".repeat(500_000))), TakenName.KEEP_BOTH);
+        vault.delete(vault.inside(papers).getFirst());
+        assertThat(vault.space().dead()).isGreaterThan(500_000);
+
+        vault.cleanUp();
+
+        assertThat(vault.space().dead()).isZero();
+        assertThat(Files.size(location)).isEqualTo(vault.space().size()).isLessThan(10_000);
+        reopen();
+        assertThat(names(papers)).containsExactly("keep.txt");
+        assertThat(vault.export(vault.inside(papers).getFirst(), disk.folder("out")))
+                .hasContent("to keep");
+    }
+
+    @Test
+    public void aVaultThatCannotBeCleanedUpOpensAllTheSame() throws IOException {
+        if (!Files.getFileStore(location).supportsFileAttributeView("posix")) {
+            throw new SkipException("Windows has no read-only folders");
+        }
+        final VaultFolder papers = vault.addFolder(vault.root(), "papers");
+        leaveMostlyDead();
+        final Set<PosixFilePermission> before = Files.getPosixFilePermissions(disk.path());
+        Files.setPosixFilePermissions(disk.path(), PosixFilePermissions.fromString("r-x------"));
+        try {
+            reopen();
+        } finally {
+            Files.setPosixFilePermissions(disk.path(), before);
+        }
+
+        assertThat(Files.size(location)).isGreaterThan(101L << 20);
+        assertThat(vault.inside(vault.root())).containsExactly(papers);
+        vault.rename(papers, "still at work");
+    }
+
+    private void leaveMostlyDead() throws IOException {
+        final Path large = disk.path().resolve("large.bin");
+        try (RandomAccessFile zeros = new RandomAccessFile(large.toFile(), "rw")) {
+            zeros.setLength(101L << 20);
+        }
+        vault.importInto(vault.root(), List.of(large), TakenName.KEEP_BOTH);
+        vault.delete(vault.inside(vault.root()).getFirst());
+        assertThat(Files.size(location)).isGreaterThan(101L << 20);
+    }
+
+    @Test
+    public void openingCleansUpAVaultThatIsMostlyDead() throws IOException {
+        leaveMostlyDead();
+
+        reopen();
+
+        assertThat(Files.size(location)).isLessThan(10_000);
     }
 
     private void reopen() throws IOException {

@@ -15,7 +15,10 @@ import java.util.List;
  */
 final class Headers {
 
-    private static final int COUNT = 2;
+    static final int COUNT = 2;
+
+    /** The size of both together. */
+    static final int SIZE = COUNT * Header.SIZE;
 
     private final Storage storage;
 
@@ -25,7 +28,7 @@ final class Headers {
 
     /** Makes room for the headers in an empty file. */
     void reserve() throws IOException {
-        storage.append(new byte[COUNT * Header.SIZE]);
+        storage.append(new byte[SIZE]);
     }
 
     /** Writes over the older header, and returns when the new one is on the disk. */

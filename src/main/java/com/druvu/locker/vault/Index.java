@@ -1,5 +1,6 @@
 package com.druvu.locker.vault;
 
+import com.druvu.locker.sealedfile.Content;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,9 @@ interface Index {
 
     /** The entry as it is now: the caller may hold one from before a change. */
     Entry current(Entry entry) throws NoSuchFileException;
+
+    /** The contents of all files. */
+    List<Content> contents();
 
     /** A copy to make changes on. */
     IndexDraft draft();

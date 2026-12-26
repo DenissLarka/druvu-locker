@@ -27,6 +27,23 @@ interface Storage extends Closeable {
     /** Writes over bytes that are there. Only for the {@link Headers}: a crash may leave the bytes half written. */
     void overwrite(long position, byte[] bytes) throws IOException;
 
+    /**
+     * Puts new bytes in the place of all that is here, whole or not at all.
+     *
+     * <p>When it fails, the old bytes are still here. Should it fail with the new ones already in place, the storage is
+     * closed: whoever goes on with what they know of the old bytes would write into the wrong places.
+     *
+     * @param filling writes them, while the old ones can still be read
+     * @return what the filling returned
+     */
+    <T> T rewrite(Filling<T> filling) throws IOException;
+
+    /** Writes into an empty storage. */
+    @FunctionalInterface
+    interface Filling<T> {
+        T fill(Storage empty) throws IOException;
+    }
+
     /** Returns when everything written so far is on the disk, and would survive a power cut. */
     void flush() throws IOException;
 }

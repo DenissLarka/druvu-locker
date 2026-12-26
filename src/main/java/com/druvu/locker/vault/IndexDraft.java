@@ -1,5 +1,8 @@
 package com.druvu.locker.vault;
 
+import com.druvu.locker.sealedfile.CleanUp;
+import com.druvu.locker.sealedfile.Content;
+import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
 import java.util.HashMap;
@@ -69,6 +72,15 @@ final class IndexDraft implements Index {
     }
 
     @Override
+    public List<Content> contents() {
+        return nodes.values().stream()
+                .map(node -> node.entry)
+                .filter(VaultFile.class::isInstance)
+                .map(file -> ((VaultFile) file).content())
+                .toList();
+    }
+
+    @Override
     public IndexDraft draft() {
         final IndexDraft copy = new IndexDraft();
         copy.copyInside(nodes.get(ROOT.id()));
@@ -124,6 +136,15 @@ final class IndexDraft implements Index {
         node.takeOut();
         checkFree(target, node.entry.name());
         target.put(node);
+    }
+
+    /** Moves the content of every file to the place the copier gives it. */
+    void moveContents(CleanUp.Copier copier) throws IOException {
+        for (Node node : nodes.values()) {
+            if (node.entry instanceof VaultFile file) {
+                node.entry = file.withContent(copier.copy(file.content()));
+            }
+        }
     }
 
     /** Removes a file, or a folder with everything in it. */

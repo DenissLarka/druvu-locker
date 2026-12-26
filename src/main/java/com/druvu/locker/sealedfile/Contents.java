@@ -40,22 +40,50 @@ final class Contents {
     }
 
     void load(Content content, OutputStream target) throws IOException {
+        eachChunk(content, (number, sealed) -> {
+            try {
+                target.write(vaultKey.open(sealed, Context.chunk(content.id(), number)));
+            } catch (AEADBadTagException changed) {
+                throw new DamagedVaultException("A part of the file is damaged", changed);
+            }
+        });
+    }
+
+    /** Copies the sealed chunks as they are to the end of another storage. */
+    Content copy(Content content, Storage target) throws IOException {
+        final Content copy = content.movedTo(target.size());
+        eachChunk(content, (number, sealed) -> target.append(sealed));
+        return copy;
+    }
+
+    /** How many bytes of the file a content takes, sealed. */
+    static long sealedSize(Content content) {
+        final long chunks = Math.ceilDiv(content.size(), CHUNK_SIZE);
+        return content.size() + chunks * SealingKey.OVERHEAD;
+    }
+
+    private void eachChunk(Content content, ChunkAction action) throws IOException {
         long position = content.position();
         long left = content.size();
         for (long number = 0; left > 0; number++) {
             final int size = (int) Math.min(CHUNK_SIZE, left);
-            final int sealedSize = size + SealingKey.OVERHEAD;
-            target.write(open(position, sealedSize, Context.chunk(content.id(), number)));
-            position += sealedSize;
+            final byte[] sealed = readChunk(position, size + SealingKey.OVERHEAD);
+            action.take(number, sealed);
+            position += sealed.length;
             left -= size;
         }
     }
 
-    private byte[] open(long position, int sealedSize, Context context) throws IOException {
+    private byte[] readChunk(long position, int sealedSize) throws IOException {
         try {
-            return vaultKey.open(storage.read(position, sealedSize), context);
-        } catch (AEADBadTagException | EOFException damaged) {
-            throw new DamagedVaultException("A part of the file is damaged", damaged);
+            return storage.read(position, sealedSize);
+        } catch (EOFException missing) {
+            throw new DamagedVaultException("A part of the file is missing", missing);
         }
+    }
+
+    @FunctionalInterface
+    private interface ChunkAction {
+        void take(long number, byte[] sealed) throws IOException;
     }
 }

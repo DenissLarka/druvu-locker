@@ -35,6 +35,11 @@ public record VaultFile(UUID id, String name, Instant added, Instant changed, Co
         return new VaultFile(id, newName, added, changed, content);
     }
 
+    /** The same file, its content at another place in the vault. */
+    VaultFile withContent(Content moved) {
+        return new VaultFile(id, name, added, changed, moved);
+    }
+
     /** The same file with the content of another one. */
     VaultFile withContentOf(VaultFile other) {
         return new VaultFile(id, name, other.added, other.changed, other.content);

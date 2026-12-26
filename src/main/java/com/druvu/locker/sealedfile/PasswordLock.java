@@ -61,6 +61,11 @@ final class PasswordLock {
         }
     }
 
+    /** Whether the other one is this lock, not merely one that the same password opens. */
+    boolean isSameAs(PasswordLock other) {
+        return Arrays.equals(sealedVaultKey, other.sealedVaultKey);
+    }
+
     void writeTo(ByteBuffer header) {
         header.put(settings(rounds, salt)).put(sealedVaultKey);
     }
