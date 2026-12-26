@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FindBugsFilter>
-	<!-- Every entry carries a one-line reason. Empty on purpose. -->
+	<!-- Every entry carries a one-line reason. -->
+
+	<!-- TestNG fills a test's fields in its @BeforeMethod, not in the constructor. -->
+	<Match>
+		<Class name="~.*Test"/>
+		<Bug pattern="UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR"/>
+	</Match>
 </FindBugsFilter>
