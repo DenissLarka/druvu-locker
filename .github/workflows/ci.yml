@@ -1,0 +1,54 @@
+# Builds and verifies the app on every push to main and on every pull request.
+#
+# JDK 27 with JavaFX inside (Azul Zulu 'jdk+fx'): the app takes the javafx.* modules from the JDK.
+#
+# druvu-lib-fx is built from source at the tag that pom.xml's druvu-lib-fx.version names, because a
+# workflow's token cannot read another repository's GitHub Packages.
+#
+# The JavaFX tests start the real toolkit, so verify runs under xvfb, a virtual display.
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # A hung test stops here, not at GitHub's 6-hour default.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out druvu-locker
+        uses: actions/checkout@v7
+
+      - name: Read the druvu-lib-fx version from the pom
+        id: kit
+        run: echo "tag=v$(sed -n 's:.*<druvu-lib-fx.version>\(.*\)</druvu-lib-fx.version>.*:\1:p' pom.xml)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out druvu-lib-fx at that release tag
+        uses: actions/checkout@v7
+        with:
+          repository: DenissLarka/druvu-lib-fx
+          ref: ${{ steps.kit.outputs.tag }}
+          path: druvu-lib-fx
+
+      - name: Set up JDK 27 (Zulu, JavaFX inside)
+        uses: actions/setup-java@v6
+        with:
+          java-version: '27'
+          distribution: 'zulu'
+          java-package: 'jdk+fx'
+          cache: 'maven'
+
+      - name: Install druvu-lib-fx to the local repository
+        run: mvn -B -f druvu-lib-fx/pom.xml install -DskipTests
+
+      - name: Build and verify
+        # A hung test prints nothing: after 4 minutes the watchdog prints every JVM's threads.
+        run: |
+          (sleep 240; for pid in $(jps -q); do jstack "$pid"; done) &
+          xvfb-run -a mvn -B verify
