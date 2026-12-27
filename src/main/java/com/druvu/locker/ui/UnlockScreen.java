@@ -28,7 +28,7 @@ final class UnlockScreen implements Screen {
     /**
      * @param onUnlocked gets the open vault, on the FX thread
      * @param onOpenAnother the user wants to unlock another vault
-     * @param onNew the user wants to make a new vault; offered while there is no file at the location
+     * @param onNew the user wants to make a new vault
      */
     UnlockScreen(
             FxExec exec,
@@ -46,6 +46,7 @@ final class UnlockScreen implements Screen {
         form.add(Fields.labelled("Password", password));
         form.addAction("Unlock", "Unlocking...", password.textProperty().isNotEmpty(), this::unlock);
         form.addWayOut("Open another vault...", onOpenAnother);
+        form.addWayOut("New vault...", onNew);
         // In the background: a network disk that does not answer would stop the lock with the vault still on the
         // screen.
         exec.supply("look for the vault", () -> Files.notExists(location))
@@ -53,7 +54,6 @@ final class UnlockScreen implements Screen {
                         isMissing -> {
                             if (isMissing) {
                                 form.tellProblem(FailureText.of(new NoSuchFileException(location.toString())));
-                                form.addWayOut("New vault...", onNew);
                             }
                         },
                         FxThreads.fxExecutor());

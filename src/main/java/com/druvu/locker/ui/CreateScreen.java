@@ -19,10 +19,10 @@ import javafx.scene.control.TextField;
  */
 final class CreateScreen implements Screen {
 
-    private static final String OFFERED_NAME = "vault" + DiskChooser.VAULT_ENDING;
+    private static final String OFFERED_NAME = "vault";
 
     private final FormScreen form;
-    private final TextField location = new TextField(HomePath.shown(HomePath.of(OFFERED_NAME)));
+    private final TextField location = new TextField(HomePath.shown(offeredIn(HomePath.of(""))));
     private final NewPassword password = new NewPassword(
             "Password", "Nothing else opens the vault. Write the password down and keep it in a safe place.");
     private final VaultKeeper keeper;
@@ -77,9 +77,18 @@ final class CreateScreen implements Screen {
     private Path typedOrOffered() {
         try {
             final Path typed = HomePath.parse(location.getText());
-            return Files.isDirectory(typed) ? typed.resolve(OFFERED_NAME) : typed;
+            return Files.isDirectory(typed) ? offeredIn(typed) : typed;
         } catch (InvalidPathException unfinished) {
-            return HomePath.of(OFFERED_NAME);
+            return offeredIn(HomePath.of(""));
         }
+    }
+
+    /** A place in the folder where nothing is yet: the user may have a vault and want another one. */
+    static Path offeredIn(Path folder) {
+        Path offered = folder.resolve(OFFERED_NAME + DiskChooser.VAULT_ENDING);
+        for (int number = 2; Files.exists(offered); number++) {
+            offered = folder.resolve(OFFERED_NAME + " (" + number + ")" + DiskChooser.VAULT_ENDING);
+        }
+        return offered;
     }
 }

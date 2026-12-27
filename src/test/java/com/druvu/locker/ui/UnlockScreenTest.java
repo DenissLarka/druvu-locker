@@ -57,10 +57,11 @@ public class UnlockScreenTest {
         assertThat(screen.labels()).contains(HomePath.shown(location));
         assertThat(screen.isAt(FIELD)).isTrue();
         assertThat(screen.canPress(UNLOCK)).isFalse();
-        assertThat(screen.hasButton(NEW)).isFalse();
 
         screen.press("Open another vault...");
         assertThat(anotherWanted).hasValue(1);
+        screen.press(NEW); // also with a vault there: its password may be forgotten, or its key stolen
+        assertThat(newWanted).hasValue(1);
     }
 
     @Test
@@ -92,10 +93,7 @@ public class UnlockScreenTest {
         Files.delete(location);
         openTheScreen();
 
-        assertThat(screen.labels()).contains("There is no file " + HomePath.shown(location));
-
-        screen.press(NEW);
-        assertThat(newWanted).hasValue(1);
+        screen.awaitLabel("There is no file " + HomePath.shown(location));
     }
 
     @Test

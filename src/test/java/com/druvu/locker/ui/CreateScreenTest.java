@@ -45,7 +45,17 @@ public class CreateScreenTest {
 
     @Test
     public void theHomeFolderIsOffered() throws InterruptedException {
-        assertThat(screen.typed(LOCATION)).isEqualTo(HomePath.shown(HomePath.of("vault.locker")));
+        assertThat(screen.typed(LOCATION)).isEqualTo(HomePath.shown(CreateScreen.offeredIn(HomePath.of(""))));
+    }
+
+    @Test
+    public void aPlaceThatIsTakenIsNotOffered() throws IOException {
+        assertThat(CreateScreen.offeredIn(folder.path())).hasFileName("vault.locker");
+
+        folder.file("vault.locker", "a vault");
+        folder.file("vault (2).locker", "another one");
+
+        assertThat(CreateScreen.offeredIn(folder.path())).hasFileName("vault (3).locker");
     }
 
     @Test

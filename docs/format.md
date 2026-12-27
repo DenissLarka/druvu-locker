@@ -14,7 +14,7 @@ index       the current one: the newer header points to it
 
 ## Encryption
 
-Everything is encrypted with **AES-256-GCM**: every content, every index and the keys. Each piece has a new random nonce
+Everything is encrypted with **AES-256-GCM**: every content, every index and the vault key. Each piece has a new random nonce
 of 12 bytes in front and a tag of 16 bytes behind it. The tag shows any change. It also covers what the piece is, so a
 piece cannot be swapped with another one.
 
