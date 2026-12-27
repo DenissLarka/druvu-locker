@@ -74,3 +74,7 @@ the vault locks itself.
 
 [Apache License 2.0](LICENSE). The words of the suggested passwords are from BIP-39 (MIT), the icons are Phosphor Icons
 (MIT), see [NOTICE.md](NOTICE.md).
+
+---
+
+Druvu Locker is a [druvu](https://druvu.com) product.
