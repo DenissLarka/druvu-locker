@@ -136,6 +136,24 @@ public class ImportExportTest {
     }
 
     @Test
+    public void anImportThatFailsHalfwayLeavesTheVaultAsLargeAsItWas() throws IOException {
+        final Path there = disk.file("there.bin", "x".repeat(3_000_000));
+        final Path gone = disk.file("gone.txt", "text");
+        final ImportPlan plan = vault.planImport(vault.root(), List.of(there, gone));
+        Files.delete(gone);
+        final long before = Files.size(location);
+
+        assertThatThrownBy(() -> vault.importAll(plan, IfTaken.KEEP_BOTH, new RecordingMonitor()))
+                .isInstanceOf(NoSuchFileException.class);
+
+        assertThat(location).hasSize(before);
+        importIt(there);
+        vault.close();
+        vault = Vault.open(location, PASSWORD);
+        assertThat(export(only())).hasSameBinaryContentAs(there);
+    }
+
+    @Test
     public void aWholeDiskIsRefused() {
         final Path root = location.toAbsolutePath().getRoot();
 
@@ -240,6 +258,7 @@ public class ImportExportTest {
     public void aCancelledImportBringsInNothingAndTheVaultGoesOn() throws IOException {
         disk.file("many/one.bin", "x".repeat(3_000_000));
         final RecordingMonitor monitor = RecordingMonitor.cancellingAt(0.5);
+        final long before = Files.size(location);
         final ImportPlan plan =
                 vault.planImport(vault.root(), List.of(disk.path().resolve("many")));
 
@@ -247,6 +266,7 @@ public class ImportExportTest {
                 .isInstanceOf(CopyCancelledException.class);
 
         assertThat(monitor.told().getLast()).isBetween(0.5, 0.6);
+        assertThat(location).hasSize(before);
         assertThat(vault.inside(vault.root())).isEmpty();
         importIt(disk.file("after.txt", "still works"));
         assertThat(export(only())).hasContent("still works");

@@ -4,8 +4,8 @@ import java.io.Closeable;
 import java.io.IOException;
 
 /**
- * The bytes on the disk. They grow at the end and stay as they are, but for the headers. An interface, so that a test
- * can stop the writing at any point, as a crash would.
+ * The bytes on the disk. They grow at the end and stay as they are, but for the headers and for what was added in vain.
+ * An interface, so that a test can stop the writing at any point, as a crash would.
  *
  * @author Deniss Larka <br>
  *     on 26 Dec 2026
@@ -26,6 +26,9 @@ interface Storage extends Closeable {
 
     /** Writes over bytes that are there. Only for the {@link Headers}: a crash may leave the bytes half written. */
     void overwrite(long position, byte[] bytes) throws IOException;
+
+    /** Takes away all bytes from this size on. */
+    void cutTo(long size) throws IOException;
 
     /**
      * Puts new bytes in the place of all that is here, whole or not at all.

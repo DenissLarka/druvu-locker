@@ -45,6 +45,40 @@ public class SealedFileTest {
                 .isInstanceOf(WrongPasswordException.class);
     }
 
+    @Test
+    public void whatWasNotSavedCanBeDropped() throws IOException {
+        final byte[] kept = randomBytes(100);
+        final Content content = file.store(new ByteArrayInputStream(kept));
+        file.save(bytes("saved"));
+        final long before = file.size();
+        file.dropUnsaved();
+        assertThat(file.size()).isEqualTo(before);
+
+        file.store(new ByteArrayInputStream(randomBytes(2 * CHUNK)));
+        file.dropUnsaved();
+
+        assertThat(file.size()).isEqualTo(before);
+        file.save(bytes("later"));
+        final ByteArrayOutputStream loaded = new ByteArrayOutputStream();
+        open().load(content, loaded);
+        assertThat(loaded.toByteArray()).isEqualTo(kept);
+        assertThat(open().index()).isEqualTo(bytes("later"));
+    }
+
+    @Test
+    public void afterACleanUpOnlyWhatCameLaterIsDropped() throws IOException {
+        file.store(new ByteArrayInputStream(randomBytes(CHUNK)));
+        file.save(bytes("a dead content"));
+        file.cleanUp(copier -> bytes("clean"));
+        final long clean = file.size();
+
+        file.store(new ByteArrayInputStream(randomBytes(100)));
+        file.dropUnsaved();
+
+        assertThat(file.size()).isEqualTo(clean);
+        assertThat(open().index()).isEqualTo(bytes("clean"));
+    }
+
     @Test(dataProvider = "sizes")
     public void aContentComesBackAfterAReopen(int size) throws IOException {
         final byte[] bytes = randomBytes(size);

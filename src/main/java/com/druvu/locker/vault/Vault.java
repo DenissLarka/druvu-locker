@@ -237,8 +237,16 @@ public final class Vault implements Closeable {
     private void change(Change change) throws IOException {
         synchronized (working) {
             final IndexDraft draft = index.draft();
-            change.make(draft);
-            file.save(IndexFormat.write(draft));
+            boolean isSaved = false;
+            try {
+                change.make(draft);
+                file.save(IndexFormat.write(draft));
+                isSaved = true;
+            } finally {
+                if (!isSaved) {
+                    file.dropUnsaved(); // or a cancelled import would take its room until a clean-up
+                }
+            }
             index = draft;
         }
     }

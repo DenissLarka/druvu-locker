@@ -72,7 +72,8 @@ class MemoryStorage implements Storage {
         bytes[(int) position] ^= 1;
     }
 
-    void cutTo(long size) {
-        bytes = Arrays.copyOf(bytes, (int) size);
+    @Override
+    public void cutTo(long size) {
+        bytes = Arrays.copyOf(bytes, (int) Math.min(size, bytes.length));
     }
 }

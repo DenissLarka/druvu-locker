@@ -50,7 +50,7 @@ AES-256-GCM, PBKDF2 with HMAC-SHA-256, CRC-32C and Unicode NFC, nothing else.
 There are two headers, because the saves write them in turn: a save with an even number writes header A, a save with an
 odd number writes header B. If a crash stops one halfway, the other is still good.
 
-After the headers the file only grows. Nothing between the pieces says where one ends or what it is. The header knows
+After the headers the file only grows, save by save. Nothing between the pieces says where one ends or what it is. The header knows
 where the index is, and the index knows where the contents are. Bytes that neither of them names are dead space: old
 indexes, deleted or replaced files, and what a crash left behind. The current index is often the last piece in the file,
 but not always, so never look for it from the end.
@@ -271,7 +271,8 @@ Windows, for one, refuses `a:b` and `CON`. Some systems also take more names for
 ## How to write one
 
 **The one rule: append only.** New bytes go to the end of the file. Nothing is ever written over but the headers. Dead
-space is not used again.
+space is not used again. The one exception: a writer may cut off what it has appended since the last save, for example
+after a cancelled import, as long as it has not started to write a header for it.
 
 **A save**, when the current one has the number *N*:
 

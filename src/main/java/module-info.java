@@ -1,5 +1,5 @@
 /**
- * Druvu Locker - a demo desktop app that keeps files and folders in one encrypted vault, on the druvu-lib-fx toolkit.
+ * Druvu Locker - a desktop app that keeps files and folders in one encrypted vault.
  *
  * <p>The JavaFX modules come from the JDK (a build with JavaFX inside, such as Azul Zulu FX).
  */

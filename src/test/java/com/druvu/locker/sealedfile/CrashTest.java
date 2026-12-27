@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.testng.annotations.Test;
 
 /**
@@ -81,15 +82,25 @@ public class CrashTest {
     /** The next save after a failed one must not touch the last good header, or a crash now would cost everything. */
     @Test
     public void aFullDiskCostsOnlyThatSaveEvenWithACrashInTheNextOne() throws IOException {
+        assertOnlyThatSaveIsLost(file -> {});
+    }
+
+    /** Cutting off what the failed save left must not take away an index that a header may point to already. */
+    @Test
+    public void droppingWhatAFailedSaveLeftCostsNothingMore() throws IOException {
+        assertOnlyThatSaveIsLost(SealedFile::dropUnsaved);
+    }
+
+    private void assertOnlyThatSaveIsLost(Consumer<SealedFile> afterTheFailure) throws IOException {
         int step = 0;
-        while (failsAt(step)) {
+        while (failsAt(step, afterTheFailure)) {
             step++;
         }
         assertThat(step).as("content, index, flush, header, flush").isEqualTo(5);
     }
 
     /** Lets a save fail at that step and the next one crash anywhere; false when the save has fewer steps. */
-    private boolean failsAt(int step) throws IOException {
+    private boolean failsAt(int step, Consumer<SealedFile> afterTheFailure) throws IOException {
         final RecordingStorage storage = new RecordingStorage();
         final SealedFile file = SealedFile.create(storage, passwordLock, vaultKey, bytes("first"));
         file.save(bytes("before"));
@@ -105,14 +116,18 @@ public class CrashTest {
 
         storage.hasRoomAgain();
         final int retry = storage.steps();
+        afterTheFailure.accept(file);
         file.save(bytes("after"));
 
         for (int crash = retry; crash < storage.steps(); crash++) {
             for (MemoryStorage disk : storage.disksAfterACrashAt(crash)) {
-                assertThat(text(open(disk).index())).isIn("before", "failed", "after");
+                final SealedFile opened = open(disk);
+                assertThat(text(opened.index())).isIn("before", "failed", "after");
+                assertThat(opened.isOlderSave()).isFalse(); // no header points to something that is gone
             }
         }
         assertThat(text(open(storage).index())).isEqualTo("after");
+        assertThat(open(storage).isOlderSave()).isFalse();
         return true;
     }
 

@@ -34,6 +34,9 @@ public final class SealedFile implements Closeable {
     private final boolean olderSave;
     private PasswordLock passwordLock;
     private long saveNumber;
+    /** A header may point to something before this position, and never to anything after it. */
+    private long endOfSaved;
+
     private byte[] index;
 
     private SealedFile(
@@ -42,7 +45,8 @@ public final class SealedFile implements Closeable {
             SealingKey vaultKey,
             long saveNumber,
             byte[] index,
-            boolean olderSave) {
+            boolean olderSave)
+            throws IOException {
         this.storage = storage;
         this.headers = new Headers(storage);
         this.contents = new Contents(storage, vaultKey);
@@ -51,6 +55,7 @@ public final class SealedFile implements Closeable {
         this.saveNumber = saveNumber;
         this.index = index;
         this.olderSave = olderSave;
+        this.endOfSaved = storage.size();
     }
 
     /**
@@ -147,6 +152,7 @@ public final class SealedFile implements Closeable {
         final byte[] sealed = vaultKey.seal(next, Context.index(nextNumber));
         final IndexPlace place = new IndexPlace(storage.append(sealed), sealed.length);
         storage.flush();
+        endOfSaved = storage.size(); // before the header is written: one that fails may be on the disk all the same
         headers.write(nextNumber, Header.write(nextLock, nextNumber, place, vaultKey));
         saveNumber = nextNumber;
         passwordLock = nextLock;
@@ -211,11 +217,27 @@ public final class SealedFile implements Closeable {
         });
         saveNumber = clean.saveNumber;
         index = clean.index;
+        endOfSaved = clean.endOfSaved;
     }
 
     /** Adds the bytes to the file, to be named in the next index. */
     public Content store(InputStream source) throws IOException {
         return contents.store(source);
+    }
+
+    /**
+     * Gives back the room of all that came into the file since the last save, when it is not going to be saved. The
+     * contents stored since then are worth nothing afterwards. A failure here is no reason to fail: the file is only
+     * larger than it could be, until a clean-up.
+     */
+    public void dropUnsaved() {
+        try {
+            if (storage.size() > endOfSaved) {
+                storage.cutTo(endOfSaved);
+            }
+        } catch (IOException failed) {
+            LOG.log(System.Logger.Level.WARNING, "What was not saved is still in the file", failed);
+        }
     }
 
     /**

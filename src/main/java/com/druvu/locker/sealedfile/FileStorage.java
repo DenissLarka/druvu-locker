@@ -166,6 +166,11 @@ final class FileStorage implements Storage {
     }
 
     @Override
+    public void cutTo(long size) throws IOException {
+        channel.truncate(size);
+    }
+
+    @Override
     public void overwrite(long position, byte[] bytes) throws IOException {
         final ByteBuffer rest = ByteBuffer.wrap(bytes);
         while (rest.hasRemaining()) {
