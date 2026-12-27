@@ -24,6 +24,11 @@ final class Wording {
 
     private Wording() {}
 
+    /** "1 name was", "3 names were". */
+    static String names(int count) {
+        return count == 1 ? "1 name was" : String.format(LANGUAGE, "%,d names were", count);
+    }
+
     /** "1 file", "10,000 files". */
     static String files(int count) {
         return count == 1 ? "1 file" : String.format(LANGUAGE, "%,d files", count);

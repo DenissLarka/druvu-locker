@@ -46,6 +46,19 @@ public class VaultActionsTest {
     }
 
     @Test
+    public void spacesAroundATypedNameAreNoPartOfIt() throws IOException, InterruptedException {
+        addFolder("  Summer photos ");
+        user.awaitSelectedRow("Summer photos");
+
+        final ScreenDriver dialog = user.pressForDialog(RENAME);
+        dialog.type(NAME, " Winter photos  ");
+        dialog.press(RENAME);
+
+        user.awaitSelectedRow("Winter photos");
+        assertThat(vault.names(vault.root())).contains("Winter photos").doesNotContain("Summer photos");
+    }
+
+    @Test
     public void aClickUnderTheRowsIsTheWayBackToTheTop() throws InterruptedException {
         user.selectRow("lease.pdf");
 
@@ -99,7 +112,7 @@ public class VaultActionsTest {
 
         dialog.type(NAME, "notes/old.md");
         dialog.press(RENAME);
-        dialog.awaitLabel("A name cannot contain /, \\ or control characters: notes/old.md");
+        dialog.awaitLabel("A name cannot contain / \\ : * ? \" < > | or invisible characters: notes/old.md");
 
         dialog.type(NAME, "old notes.md");
         dialog.press(RENAME);

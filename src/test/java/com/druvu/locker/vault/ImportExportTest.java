@@ -339,7 +339,8 @@ public class ImportExportTest {
     public void anImportThatDoesNotFitOnTheDiskIsNotStarted() throws IOException {
         final Path file = disk.file("note.txt", "text");
         final long before = Files.size(location);
-        final ImportPlan tooMuch = new ImportPlan(vault.root(), List.of(file), 1, Long.MAX_VALUE / 2, List.of());
+        final ImportPlan tooMuch =
+                new ImportPlan(vault.root(), List.of(file), 1, Long.MAX_VALUE / 2, List.of(), List.of());
 
         assertThatThrownBy(() -> vault.importAll(tooMuch, IfTaken.KEEP_BOTH, new RecordingMonitor()))
                 .isInstanceOf(FileSystemException.class)
@@ -358,6 +359,19 @@ public class ImportExportTest {
         final Path exported = export(streets);
 
         assertThat(exported.toFile().list()).hasSize(2);
+    }
+
+    @Test
+    public void aNameThatNotEverySystemCanWriteIsChangedAndTold() throws IOException {
+        disk.file("10:30/what?.txt", "text");
+        disk.file("10:30/fine.txt", "text");
+
+        final ImportPlan plan =
+                vault.planImport(vault.root(), List.of(disk.path().resolve("10:30")));
+        vault.importAll(plan, IfTaken.KEEP_BOTH, new RecordingMonitor());
+
+        assertThat(plan.changedNames()).containsExactly("10_30", "what_.txt");
+        assertThat(TestFolder.tree(export(only()))).containsExactly("fine.txt", "what_.txt");
     }
 
     /** Finder keeps the icon of a folder in a file called "Icon" and a carriage return. */

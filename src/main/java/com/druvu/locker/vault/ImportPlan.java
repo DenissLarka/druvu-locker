@@ -11,13 +11,21 @@ import java.util.List;
  * @param files how many files there are, the ones inside folders too
  * @param bytes how much they hold together
  * @param takenNames the files whose name is taken: the user decides what happens to them
+ * @param changedNames what files and folders are called in the vault whose own name not every system can write
  * @author Deniss Larka <br>
  *     on 27 Dec 2026
  */
-public record ImportPlan(VaultFolder folder, List<Path> sources, int files, long bytes, List<TakenName> takenNames) {
+public record ImportPlan(
+        VaultFolder folder,
+        List<Path> sources,
+        int files,
+        long bytes,
+        List<TakenName> takenNames,
+        List<String> changedNames) {
 
     public ImportPlan {
         sources = List.copyOf(sources);
         takenNames = List.copyOf(takenNames);
+        changedNames = List.copyOf(changedNames);
     }
 }

@@ -3,7 +3,12 @@ package com.druvu.locker.vault;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.druvu.locker.TestFolder;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.Random;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -30,10 +35,32 @@ public class NamesTest {
             {"a\\b"},
             {"a\nb"},
             {"a\u0000b"},
-            {"x".repeat(256)},
             {"half a pair \ud83d"},
             {"\udd12"},
-            {"x".repeat(240) + LONGER_IN_NFC.repeat(10)}
+            // Windows
+            {"10:30"},
+            {"what?.pdf"},
+            {"5 * 5"},
+            {"\"quoted\""},
+            {"<draft>"},
+            {"a|b"},
+            {"ends with a dot."},
+            {"ends with a space "},
+            {" starts with one"},
+            {"..."},
+            {"NUL"},
+            {"con"},
+            {"Aux.txt"},
+            {"nul.tar.gz"},
+            {"COM1"},
+            {"lpt9.log"},
+            {"com\u00b2"},
+            // macOS: a character that Unicode has not given out
+            {"a\u0378b"},
+            // Linux counts bytes, not characters
+            {"x".repeat(256)},
+            {"\u0436".repeat(128)},
+            {"x".repeat(250) + LONGER_IN_NFC}
         };
     }
 
@@ -44,7 +71,18 @@ public class NamesTest {
 
     @DataProvider
     public Object[][] goodNames() {
-        return new Object[][] {{"report.pdf"}, {".hidden"}, {"a..b"}, {"r\u00e9sum\u00e9"}, {"\ud83d\udd12 keys"}};
+        return new Object[][] {
+            {"report.pdf"},
+            {".hidden"},
+            {"a..b"},
+            {"r\u00e9sum\u00e9"},
+            {"console"},
+            {"nul and void"},
+            {"com10"},
+            {"a (2).pdf"},
+            {"\u0436".repeat(127)},
+            {"\ud83d\udd12 keys"}
+        };
     }
 
     @Test
@@ -81,5 +119,33 @@ public class NamesTest {
     @Test
     public void aNameIsNotCutInTheMiddleOfACharacter() {
         assertThat(Names.usable("x".repeat(254) + "\ud83d\udd12")).isEqualTo("x".repeat(254));
+    }
+
+    @Test
+    public void whatIsWrongIsReplacedAndTheRestIsKept() {
+        assertThat(Names.usable("what?.pdf")).isEqualTo("what_.pdf");
+        assertThat(Names.usable("  report. ")).isEqualTo("report");
+        assertThat(Names.usable("nul.tar.gz")).isEqualTo("nul_.tar.gz");
+        assertThat(Names.usable("...")).isEqualTo("_");
+    }
+
+    @Test
+    public void aLongNameKeepsItsEnding() {
+        assertThat(Names.usable("\u0436".repeat(200) + ".pdf")).isEqualTo("\u0436".repeat(125) + ".pdf");
+    }
+
+    /** What the rules are for: whatever name there is in the vault, an export can write it. */
+    @Test
+    public void everyUsableNameCanBeAFile() throws IOException {
+        final Random random = new Random(27);
+        try (TestFolder disk = TestFolder.create()) {
+            for (int i = 0; i < 3_000; i++) {
+                final StringBuilder any = new StringBuilder();
+                random.ints(random.nextInt(1, 300), 1, 0x20000).forEach(any::appendCodePoint);
+                final Path file = disk.path().resolve(Names.usable(any.toString()));
+
+                Files.delete(Files.createFile(file));
+            }
+        }
     }
 }

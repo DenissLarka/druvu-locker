@@ -22,21 +22,23 @@ the files. The app works offline and uploads nothing.
 4. **Take files out.** Select a file or a folder and press "Export...". Files are not opened inside the app: export one
    to work with it, and import it again when it has changed.
 5. **Lock it.** Press "Lock", or walk away: after 10 minutes without use it locks itself.
+6. **Change the password** in the "Vault" menu whenever you like. It takes a moment, even for a large vault.
 
-If a name is taken, the app asks: replace the file, or keep both.
+If a name is taken, the app asks: replace the file, or keep both. All names in a vault are names that Windows, macOS and
+Linux can write, so you can take your files out anywhere. A file called `what?.pdf` comes in as `what_.pdf`.
 
 ## How your files are protected
 
 - **The key.** Every vault has its own random 256-bit key. It encrypts the files, their names and the folders with
   AES-256-GCM, a standard cipher that also notices any change to them.
-- **The password.** It is stored nowhere. PBKDF2, a standard method that is slow on purpose (HMAC-SHA-256, 600,000
-  rounds, a random salt), makes a second key from it, and that one only locks the key of the vault. So every guess
-  costs time, but a new password takes just a moment: the files are not encrypted again.
+- **The password.** It is stored nowhere. The app makes a second key from it, and that one only locks the key of the
+  vault. It uses PBKDF2 (HMAC-SHA-256, 600,000 rounds, a random salt), a standard method that is slow on purpose: you
+  do not notice it, but a program that tries out millions of passwords does.
 - **The file.** New data goes to the end, and a change counts only when it is complete. A crash leaves the vault as it
   was before the change or after it, never in between. Deleted files stay in there, encrypted, until the vault is
   compacted, which writes it anew without them. The app does it when a lot has piled up, "Compact now" does it at once.
 
-[docs/format.md](docs/format.md) describes the format, exactly enough to write your own reader.
+More about the file: [docs/format.md](docs/format.md).
 
 ## Good to know
 

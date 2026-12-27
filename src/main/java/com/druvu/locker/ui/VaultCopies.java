@@ -85,7 +85,17 @@ final class VaultCopies {
                     vault.importAll(plan, decided, monitor);
                     return plan;
                 },
-                imported -> tree.refresh());
+                imported -> {
+                    tree.refresh();
+                    tellChangedNames(imported.changedNames());
+                });
+    }
+
+    private void tellChangedNames(List<String> names) {
+        if (!names.isEmpty()) {
+            messages.tell("So that every system can write them, " + Wording.names(names.size()) + " changed, as in "
+                    + names.getFirst() + ".");
+        }
     }
 
     private void export(ExportPlan plan, IfTaken decided) {

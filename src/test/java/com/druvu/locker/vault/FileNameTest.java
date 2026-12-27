@@ -14,4 +14,10 @@ public class FileNameTest {
         assertThat(FileName.of("README")).isEqualTo(new FileName("README", ""));
         assertThat(FileName.of(".profile")).isEqualTo(new FileName(".profile", ""));
     }
+
+    @Test
+    public void aDotInASentenceStartsNoEnding() {
+        assertThat(FileName.of("v1. The last one")).isEqualTo(new FileName("v1. The last one", ""));
+        assertThat(FileName.of("a." + "b".repeat(100)).ending()).isEmpty();
+    }
 }

@@ -26,6 +26,7 @@ final class ImportPlanner implements DiskWalk.Visitor<ImportPlanner.Place> {
 
     private final Index index;
     private final List<TakenName> takenNames = new ArrayList<>();
+    private final List<String> changedNames = new ArrayList<>();
     private int files;
     private long bytes;
 
@@ -37,11 +38,12 @@ final class ImportPlanner implements DiskWalk.Visitor<ImportPlanner.Place> {
         for (Path source : sources) {
             walk.walk(source, new Place("", Optional.of(folder)), this);
         }
-        return new ImportPlan(folder, sources, files, bytes, takenNames);
+        return new ImportPlan(folder, sources, files, bytes, takenNames, changedNames);
     }
 
     @Override
-    public Place folder(String name, Place parent) throws NoSuchFileException {
+    public Place folder(Path source, String name, Place parent) throws NoSuchFileException {
+        noteIfChanged(source, name);
         final Optional<VaultFolder> existing =
                 find(parent, name).filter(VaultFolder.class::isInstance).map(VaultFolder.class::cast);
         return new Place(parent.path() + name + "/", existing);
@@ -50,11 +52,18 @@ final class ImportPlanner implements DiskWalk.Visitor<ImportPlanner.Place> {
     @Override
     public void file(Path source, String name, BasicFileAttributes attributes, Place parent)
             throws NoSuchFileException {
+        noteIfChanged(source, name);
         files++;
         bytes += attributes.size();
         if (find(parent, name).filter(VaultFile.class::isInstance).isPresent()) {
             final String numbered = index.freeName(parent.folder().orElseThrow(), name);
             takenNames.add(new TakenName(parent.path() + name, numbered));
+        }
+    }
+
+    private void noteIfChanged(Path source, String name) {
+        if (!Names.isWritten(source, name)) {
+            changedNames.add(name);
         }
     }
 

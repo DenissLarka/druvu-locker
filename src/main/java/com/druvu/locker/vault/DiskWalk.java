@@ -20,7 +20,7 @@ final class DiskWalk {
     interface Visitor<F> {
 
         /** @return the folder that takes what is inside this one */
-        F folder(String name, F parent) throws IOException;
+        F folder(Path source, String name, F parent) throws IOException;
 
         void file(Path source, String name, BasicFileAttributes attributes, F parent) throws IOException;
     }
@@ -40,7 +40,7 @@ final class DiskWalk {
         final BasicFileAttributes attributes =
                 Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (attributes.isDirectory()) {
-            walkInside(source, visitor.folder(name, parent), visitor);
+            walkInside(source, visitor.folder(source, name, parent), visitor);
         } else if (attributes.isRegularFile() && !Files.isSameFile(source, vaultLocation)) {
             visitor.file(source, name, attributes, parent);
         }

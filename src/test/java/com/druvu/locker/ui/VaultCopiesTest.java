@@ -35,6 +35,14 @@ public class VaultCopiesTest {
     }
 
     @Test
+    public void namesThatTheImportChangedAreTold() throws IOException, InterruptedException {
+        window.importInto(vault.root(), vault.disk().file("what?.txt", "text"));
+
+        user.awaitToast("So that every system can write them, 1 name was changed, as in what_.txt.");
+        assertThat(user.rows()).contains("what_.txt");
+    }
+
+    @Test
     public void nobodyIsAskedWhenNoNameIsTaken() throws IOException, InterruptedException {
         final Path photos = vault.disk().file("Photos/one.jpg", "1").getParent();
 

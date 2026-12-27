@@ -50,7 +50,7 @@ final class NameDialog {
         final BooleanBinding isTyped =
                 Bindings.createBooleanBinding(() -> !name.getText().isBlank(), name.textProperty());
         form.addAction(action, workingText, isTyped, () -> {
-            final String typed = name.getText();
+            final String typed = name.getText().strip();
             form.run(
                     title,
                     () -> {

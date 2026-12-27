@@ -37,7 +37,7 @@ final class Import implements DiskWalk.Visitor<VaultFolder> {
 
     /** The folder with this name, which is filled up when it is there already. */
     @Override
-    public VaultFolder folder(String name, VaultFolder parent) throws IOException {
+    public VaultFolder folder(Path source, String name, VaultFolder parent) throws IOException {
         final Optional<Entry> taken = draft.find(parent, name);
         if (taken.isPresent() && taken.get() instanceof VaultFolder existing) {
             return existing;
