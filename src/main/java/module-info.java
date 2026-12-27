@@ -5,6 +5,7 @@
  */
 module com.druvu.locker {
     requires com.druvu.lib.fx;
+    requires java.logging;
 
     // JavaFX creates the Application subclass by reflection.
     exports com.druvu.locker to

@@ -24,9 +24,11 @@ public final class LockerApp extends Application {
 
     private final Prefs prefs = Prefs.in(HOME);
     private final ThemeManager themeManager = new ThemeManager(prefs);
+    private MainView mainView;
 
     public static void main(String[] args) {
         AppLogs.setUp(HOME); // first, before anything logs
+        LogPrivacy.setUp();
         launch(args);
     }
 
@@ -35,8 +37,14 @@ public final class LockerApp extends Application {
         themeManager.applyStored(FxTheme.DRUVU_LIGHT); // before any control exists
 
         stage.setTitle(MainView.APP_NAME);
-        stage.setScene(new Scene(new MainView(stage, themeManager), 960, 640));
+        mainView = new MainView(stage, themeManager, prefs);
+        stage.setScene(new Scene(mainView, 960, 640));
         WindowGeometry.install(stage, prefs);
         stage.show();
+    }
+
+    @Override
+    public void stop() {
+        mainView.close(); // waits, but not for long: a copy that ran was cancelled before the window closed
     }
 }

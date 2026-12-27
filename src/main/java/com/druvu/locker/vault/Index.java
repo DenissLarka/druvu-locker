@@ -14,13 +14,16 @@ import java.util.Optional;
  */
 interface Index {
 
-    /** The folder that holds everything. */
+    /** The top level: the folder that holds everything. */
     VaultFolder root();
 
     /** What is in the folder, sorted by name. */
     List<Entry> inside(VaultFolder folder) throws NoSuchFileException;
 
     Optional<Entry> find(VaultFolder folder, String name) throws NoSuchFileException;
+
+    /** The name itself, or a numbered one when it is taken in the folder: "report (2).pdf". */
+    String freeName(VaultFolder folder, String name) throws NoSuchFileException;
 
     /** The entry as it is now: the caller may hold one from before a change. */
     Entry current(Entry entry) throws NoSuchFileException;

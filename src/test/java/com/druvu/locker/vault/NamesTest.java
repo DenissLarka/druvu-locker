@@ -10,6 +10,9 @@ import org.testng.annotations.Test;
 /** Unit test for names: none may lead out of its folder, and names that a disk takes for one are one. */
 public class NamesTest {
 
+    /** One character, which becomes two when it is normalised. */
+    private static final String LONGER_IN_NFC = "\u0958";
+
     @Test(dataProvider = "badNames")
     public void aNameNoFileCouldHaveIsRefused(String name) {
         assertThatThrownBy(() -> Names.checked(name)).isInstanceOf(InvalidPathException.class);
@@ -18,7 +21,19 @@ public class NamesTest {
     @DataProvider
     public Object[][] badNames() {
         return new Object[][] {
-            {""}, {" "}, {"."}, {".."}, {"../out"}, {"a/b"}, {"a\\b"}, {"a\nb"}, {"a\u0000b"}, {"x".repeat(256)}
+            {""},
+            {" "},
+            {"."},
+            {".."},
+            {"../out"},
+            {"a/b"},
+            {"a\\b"},
+            {"a\nb"},
+            {"a\u0000b"},
+            {"x".repeat(256)},
+            {"half a pair \ud83d"},
+            {"\udd12"},
+            {"x".repeat(240) + LONGER_IN_NFC.repeat(10)}
         };
     }
 
@@ -44,5 +59,27 @@ public class NamesTest {
         assertThat(Names.numbered("archive.tar.gz", 3)).isEqualTo("archive.tar (3).gz");
         assertThat(Names.numbered("README", 2)).isEqualTo("README (2)");
         assertThat(Names.numbered(".hidden", 2)).isEqualTo(".hidden (2)");
+    }
+
+    @Test
+    public void aLongNameStaysShortEnoughWithItsNumber() {
+        assertThat(Names.numbered("x".repeat(251) + ".pdf", 12)).hasSize(255).endsWith("x (12).pdf");
+    }
+
+    @Test(dataProvider = "badNames")
+    public void anyNameCanBeMadeUsable(String name) {
+        final String usable = Names.usable(name);
+
+        assertThat(Names.checked(usable)).isEqualTo(usable);
+    }
+
+    @Test(dataProvider = "goodNames")
+    public void aGoodNameIsUsableAsItIs(String name) {
+        assertThat(Names.usable(name)).isEqualTo(name);
+    }
+
+    @Test
+    public void aNameIsNotCutInTheMiddleOfACharacter() {
+        assertThat(Names.usable("x".repeat(254) + "\ud83d\udd12")).isEqualTo("x".repeat(254));
     }
 }

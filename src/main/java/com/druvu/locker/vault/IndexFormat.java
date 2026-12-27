@@ -54,6 +54,10 @@ final class IndexFormat {
         }
     }
 
+    /**
+     * Reads what {@link #write} wrote. A name that should not be there, or is there twice, is made usable: refusing it
+     * would lock the user out of everything else.
+     */
     static Index read(byte[] bytes) throws IOException {
         final IndexDraft index = new IndexDraft();
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
@@ -66,15 +70,20 @@ final class IndexFormat {
         for (int left = in.readInt(); left > 0; left--) {
             final int kind = in.readByte();
             final UUID id = new UUID(in.readLong(), in.readLong());
-            final String name = new String(in.readNBytes(in.readUnsignedShort()), StandardCharsets.UTF_8);
-            if (kind == FOLDER) {
-                final VaultFolder inner = new VaultFolder(id, name);
-                index.add(folder, inner);
-                readInside(index, inner, in);
-            } else {
-                final Instant added = Instant.ofEpochMilli(in.readLong());
-                final Instant changed = Instant.ofEpochMilli(in.readLong());
-                index.add(folder, new VaultFile(id, name, added, changed, Content.readFrom(in)));
+            final String saved = new String(in.readNBytes(in.readUnsignedShort()), StandardCharsets.UTF_8);
+            final String name = index.freeName(folder, Names.usable(saved));
+            switch (kind) {
+                case FOLDER -> {
+                    final VaultFolder inner = new VaultFolder(id, name);
+                    index.add(folder, inner);
+                    readInside(index, inner, in);
+                }
+                case FILE -> {
+                    final Instant added = Instant.ofEpochMilli(in.readLong());
+                    final Instant changed = Instant.ofEpochMilli(in.readLong());
+                    index.add(folder, new VaultFile(id, name, added, changed, Content.readFrom(in)));
+                }
+                default -> throw new IOException("The vault was made by a newer version of this app");
             }
         }
     }

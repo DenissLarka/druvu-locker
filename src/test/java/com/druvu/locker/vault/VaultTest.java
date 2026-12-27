@@ -38,7 +38,7 @@ public class VaultTest {
     }
 
     @AfterMethod(alwaysRun = true)
-    public void cleanUp() throws IOException {
+    public void closeIt() throws IOException {
         vault.close();
         disk.close();
     }
@@ -153,8 +153,8 @@ public class VaultTest {
     @Test
     public void aCleanUpFreesWhatWasDeletedAndKeepsTheRest() throws IOException {
         final VaultFolder papers = vault.addFolder(vault.root(), "papers");
-        vault.importInto(papers, List.of(disk.file("keep.txt", "to keep")), TakenName.KEEP_BOTH);
-        vault.importInto(papers, List.of(disk.file("drop.txt", "x".repeat(500_000))), TakenName.KEEP_BOTH);
+        importInto(papers, disk.file("keep.txt", "to keep"));
+        importInto(papers, disk.file("drop.txt", "x".repeat(500_000)));
         vault.delete(vault.inside(papers).getFirst());
         assertThat(vault.space().dead()).isGreaterThan(500_000);
 
@@ -164,7 +164,8 @@ public class VaultTest {
         assertThat(Files.size(location)).isEqualTo(vault.space().size()).isLessThan(10_000);
         reopen();
         assertThat(names(papers)).containsExactly("keep.txt");
-        assertThat(vault.export(vault.inside(papers).getFirst(), disk.folder("out")))
+        final ExportPlan plan = vault.planExport(vault.inside(papers).getFirst(), disk.folder("out"));
+        assertThat(vault.export(plan, IfTaken.KEEP_BOTH, new RecordingMonitor()))
                 .hasContent("to keep");
     }
 
@@ -193,7 +194,7 @@ public class VaultTest {
         try (RandomAccessFile zeros = new RandomAccessFile(large.toFile(), "rw")) {
             zeros.setLength(101L << 20);
         }
-        vault.importInto(vault.root(), List.of(large), TakenName.KEEP_BOTH);
+        importInto(vault.root(), large);
         vault.delete(vault.inside(vault.root()).getFirst());
         assertThat(Files.size(location)).isGreaterThan(101L << 20);
     }
@@ -205,6 +206,10 @@ public class VaultTest {
         reopen();
 
         assertThat(Files.size(location)).isLessThan(10_000);
+    }
+
+    private void importInto(VaultFolder folder, Path source) throws IOException {
+        vault.importAll(vault.planImport(folder, List.of(source)), IfTaken.KEEP_BOTH, new RecordingMonitor());
     }
 
     private void reopen() throws IOException {

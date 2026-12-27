@@ -1,5 +1,7 @@
 package com.druvu.locker.ui;
 
+import com.druvu.lib.fx.theme.FxTheme;
+import com.druvu.lib.fx.theme.ThemeManager;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -22,12 +24,35 @@ final class FxTestToolkit {
         return await(CompletableFuture.supplyAsync(action, Platform::runLater));
     }
 
+    /** Runs the action on the FX thread and waits until it is done; what it throws fails the test. */
+    static void run(Runnable action) throws InterruptedException {
+        call(() -> {
+            action.run();
+            return null;
+        });
+    }
+
+    /** Waits for something that comes from work in the background; false when it does not come. */
+    static boolean becomesTrue(Supplier<Boolean> condition) throws InterruptedException {
+        final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
+        while (!call(condition)) {
+            if (System.nanoTime() > end) {
+                return false;
+            }
+            Thread.sleep(20);
+        }
+        return true;
+    }
+
     private static synchronized void ensureStarted() throws InterruptedException {
         if (started) {
             return;
         }
         final CompletableFuture<Void> running = new CompletableFuture<>();
-        Platform.startup(() -> running.complete(null));
+        Platform.startup(() -> {
+            new ThemeManager().apply(FxTheme.DRUVU_LIGHT); // the kit's styles look their colours up in a theme
+            running.complete(null);
+        });
         await(running);
         // JavaFX cannot start twice in one JVM, so closing a test's window must not end it.
         Platform.setImplicitExit(false);

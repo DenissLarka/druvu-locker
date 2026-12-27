@@ -40,6 +40,10 @@ final class IndexDraft implements Index {
             inside.put(Names.key(child.entry.name()), child);
         }
 
+        private boolean isTaken(String name) {
+            return inside.containsKey(Names.key(name));
+        }
+
         private void takeOut() {
             folder.inside.remove(Names.key(entry.name()));
         }
@@ -64,6 +68,12 @@ final class IndexDraft implements Index {
     @Override
     public Optional<Entry> find(VaultFolder folder, String name) throws NoSuchFileException {
         return Optional.ofNullable(node(folder).inside.get(Names.key(name))).map(node -> node.entry);
+    }
+
+    @Override
+    public String freeName(VaultFolder folder, String name) throws NoSuchFileException {
+        final Node target = node(folder);
+        return Names.free(name, target::isTaken);
     }
 
     @Override
@@ -93,15 +103,6 @@ final class IndexDraft implements Index {
             put(target, child.entry);
             copyInside(child);
         }
-    }
-
-    /** The name itself, or the first free one of "name (2)", "name (3)" and so on. */
-    String freeName(VaultFolder folder, String name) throws NoSuchFileException {
-        String free = name;
-        for (int number = 2; find(folder, free).isPresent(); number++) {
-            free = Names.numbered(name, number);
-        }
-        return free;
     }
 
     /** @throws FileAlreadyExistsException when the name is taken in the folder */
@@ -166,14 +167,14 @@ final class IndexDraft implements Index {
     }
 
     private static void checkFree(Node folder, String name) throws FileAlreadyExistsException {
-        if (folder.inside.containsKey(Names.key(name))) {
+        if (folder.isTaken(name)) {
             throw new FileAlreadyExistsException(name, null, "The name is taken in this folder");
         }
     }
 
     private Node nodeBelowRoot(Entry entry) throws NoSuchFileException {
         if (entry.id().equals(ROOT.id())) {
-            throw new IllegalArgumentException("The vault's own folder cannot be changed");
+            throw new IllegalArgumentException("The top level of the vault cannot be changed");
         }
         return node(entry);
     }

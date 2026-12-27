@@ -1,9 +1,11 @@
 package com.druvu.locker.vault;
 
-/** What an import does with a file whose name is taken in its folder. */
-public enum TakenName {
-    /** The new content takes the place of the old one. */
-    REPLACE,
-    /** The new file gets a number: "report (2).pdf". */
-    KEEP_BOTH
-}
+/**
+ * A name that a copy finds taken where it goes.
+ *
+ * @param path the name, with the folders before it when it is in a folder of what is copied: "Photos/one.jpg"
+ * @param numbered what the new file is called when both are kept: "one (2).jpg"
+ * @author Deniss Larka <br>
+ *     on 27 Dec 2026
+ */
+public record TakenName(String path, String numbered) {}
